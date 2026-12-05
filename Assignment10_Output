@@ -1,0 +1,20 @@
+== PART A: MT19937 STREAM CIPHER ===
+Test Cipher (Hex) : a19764f1d0c6990c0452756815516bdc271c8456bd07ba7f6de434a4c3750b85723dc8c57ad9083823452283e6dd
+Decrypted         : Cryptographic PRNGs must never be predictable! [PASS]
+
+Target Plaintext  : eAw!XrQ{|0_>RAAAAAAAAAAAAAA
+Secret Seed       : 45963
+Ciphertext (Hex)  : e67aeeeacc3d8c442b9a46eb9ee294210bccc2f1fd31511359958e
+
+Recovered Seed    : 45963 (Tested 45964 seeds)
+Recovered Text    : eAw!XrQ{|0_>RAAAAAAAAAAAAAA
+Verification      : PASS
+
+=== PART B: PREDICTABLE RESET TOKENS ===
+Timestamp (T)     : 1796450812
+Token (Hex)       : 0edf68d8747341a01b2bbaa0c4c052e4
+
+Search Interval   : [1796450554, 1796451154]
+Candidates Tested : 259
+Recovered T       : 1796450812
+Verified Token    : 0edf68d8747341a01b2bbaa0c4c052e4 [PASS]
