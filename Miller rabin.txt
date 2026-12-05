@@ -1,0 +1,125 @@
+#include <iostream>
+#include <iomanip>
+#include <vector>
+#include <chrono>
+#include <random>
+#include <boost/multiprecision/cpp_int.hpp>
+#include <boost/multiprecision/miller_rabin.hpp>
+#include <boost/random.hpp>
+
+using boost::multiprecision::cpp_int;
+
+// Modular exponentiation: (base^exp) % mod
+cpp_int mod_pow(cpp_int base, cpp_int exp, const cpp_int& mod) {
+    cpp_int result = 1;
+    base %= mod;
+    while (exp > 0) {
+        if (exp & 1) result = (result * base) % mod;
+        base = (base * base) % mod;
+        exp >>= 1;
+    }
+    return result;
+}
+
+// Custom Miller-Rabin Primality Test
+bool is_probable_prime(const cpp_int& n, int k, std::vector<cpp_int>& tested_bases, boost::random::mt19937& rng) {
+    if (n < 2) return false;
+    if (n == 2 || n == 3) return true;
+    if ((n & 1) == 0) return false;
+
+    // Write n - 1 as 2^r * d with d odd
+    cpp_int d = n - 1;
+    int r = 0;
+    while ((d & 1) == 0) {
+        d >>= 1;
+        r++;
+    }
+
+    boost::random::uniform_int_distribution<cpp_int> dist(2, n - 2);
+    tested_bases.clear();
+
+    for (int i = 0; i < k; ++i) {
+        cpp_int a = dist(rng);
+        tested_bases.push_back(a);
+
+        cpp_int x = mod_pow(a, d, n);
+        if (x == 1 || x == n - 1) continue;
+
+        bool composite = true;
+        for (int j = 0; j < r - 1; ++j) {
+            x = (x * x) % n;
+            if (x == n - 1) {
+                composite = false;
+                break;
+            }
+        }
+        if (composite) return false;
+    }
+    return true;
+}
+
+// Generate a random odd integer of exact bit length
+cpp_int generate_odd_candidate(int bits, boost::random::mt19937& rng) {
+    boost::random::uniform_int_distribution<cpp_int> dist(0, (cpp_int(1) << bits) - 1);
+    cpp_int candidate = dist(rng);
+    // Set MSB to 1 (exact bit length) and LSB to 1 (odd)
+    candidate |= (cpp_int(1) << (bits - 1)) | 1;
+    return candidate;
+}
+
+int main() {
+    const int BITS = 512;
+    const int ROUNDS = 40;
+
+    // Seed PRNG using hardware entropy (std::random_device)
+    std::random_device rd;
+    boost::random::mt19937 rng(rd());
+
+    cpp_int candidate;
+    std::vector<cpp_int> tested_bases;
+    int candidates_tested = 0;
+
+    auto start_time = std::chrono::high_resolution_clock::now();
+
+    while (true) {
+        candidates_tested++;
+        candidate = generate_odd_candidate(BITS, rng);
+        if (is_probable_prime(candidate, ROUNDS, tested_bases, rng)) {
+            break;
+        }
+    }
+
+    auto end_time = std::chrono::high_resolution_clock::now();
+    std::chrono::duration<double> execution_time = end_time - start_time;
+
+    // Calculate exact bit length
+    unsigned actual_bits = boost::multiprecision::msb(candidate) + 1;
+
+    // --- 1. Experimental Results Table ---
+    std::cout << "### 1. Experimental Results\n\n";
+    std::cout << std::left << std::setw(35) << "Parameter" << " | Value\n";
+    std::cout << std::string(95, '-') << "\n";
+    std::cout << std::left << std::setw(35) << "Assigned bit length" << " | " << BITS << "\n";
+    std::cout << std::left << std::setw(35) << "Generated prime candidate" << " | " << candidate << "\n";
+    std::cout << std::left << std::setw(35) << "Actual bit length of the candidate" << " | " << actual_bits << "\n";
+    std::cout << std::left << std::setw(35) << "Number of candidates tested" << " | " << candidates_tested << "\n";
+    std::cout << std::left << std::setw(35) << "Number of Miller–Rabin rounds" << " | " << ROUNDS << "\n";
+    std::cout << std::left << std::setw(35) << "Total execution time" << " | " << std::fixed << std::setprecision(6) << execution_time.count() << " seconds\n\n";
+
+    // --- 3. Verification ---
+    std::cout << "### 3. Verification\n\n";
+    std::cout << "1. Bit Length Check: " << actual_bits << " == " << BITS 
+              << " -> " << (actual_bits == BITS ? "PASS" : "FAIL") << "\n";
+    std::cout << "2. Miller-Rabin Bases Check: Passed all " << tested_bases.size() << " random bases.\n";
+    std::cout << "   Sample bases tested (first 3):\n";
+    for (size_t i = 0; i < std::min<size_t>(3, tested_bases.size()); ++i) {
+        std::cout << "     - " << tested_bases[i] << "\n";
+    }
+
+    // Independent verification using Boost's built-in miller_rabin_test
+    bool boost_check = boost::multiprecision::miller_rabin_test(candidate, 50, rng);
+    std::cout << "3. Independent Library Check (boost::miller_rabin_test): " 
+              << (boost_check ? "PASS (Prime)" : "FAIL (Composite)") << "\n";
+
+    return 0;
+}
